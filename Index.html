@@ -1,0 +1,610 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="theme-color" content="#0f172a">
+<title>FBW A/B/C v2 + Bieganie &amp; Waga</title>
+<link rel="manifest" href="./manifest.json">
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<style>
+  :root {
+    --bg: #0f172a;
+    --card: #1e293b;
+    --card2: #263348;
+    --text: #f8fafc;
+    --muted: #94a3b8;
+    --accent: #38bdf8;
+    --green: #22c55e;
+    --orange: #f59e0b;
+    --red: #ef4444;
+    --border: #334155;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body {
+    margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: var(--bg); color: var(--text); padding-bottom: 84px;
+  }
+  header {
+    background: rgba(15,23,42,0.95); position: sticky; top: 0; z-index: 20;
+    padding: 12px 16px; border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  header h1 { font-size: 17px; margin: 0; letter-spacing: 0.3px; }
+  header span { font-size: 12px; color: var(--accent); font-weight: 600; }
+  .tabs {
+    position: fixed; bottom: 0; left: 0; right: 0; z-index: 30;
+    background: #0b1120; border-top: 1px solid var(--border);
+    display: grid; grid-template-columns: repeat(5, 1fr); height: 64px;
+  }
+  .tab {
+    background: none; border: none; color: var(--muted); font-size: 11px;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
+    cursor: pointer; font-weight: 500;
+  }
+  .tab.active { color: var(--accent); font-weight: 700; }
+  .tab .icon { font-size: 18px; }
+  main { padding: 14px; max-width: 720px; margin: 0 auto; }
+  .page { display: none; }
+  .page.active { display: block; }
+  .day-pills { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 14px; }
+  .pill {
+    padding: 10px; border-radius: 10px; border: 1px solid var(--border);
+    background: var(--card); color: var(--muted); font-weight: 700; cursor: pointer;
+  }
+  .pill.active { background: var(--accent); color: #0b1120; border-color: var(--accent); }
+  .card {
+    background: var(--card); border: 1px solid var(--border); border-radius: 14px;
+    padding: 14px; margin-bottom: 12px;
+  }
+  .ex-header { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+  .ex-title { font-size: 15px; font-weight: 700; margin: 0 0 2px; }
+  .ex-meta { font-size: 12px; color: var(--accent); font-weight: 600; }
+  .badge {
+    font-size: 11px; padding: 3px 8px; border-radius: 999px; font-weight: 700;
+    background: rgba(34,197,94,0.18); color: var(--green); border: 1px solid rgba(34,197,94,0.4);
+  }
+  .rest-box {
+    margin-top: 10px; padding: 10px; border-radius: 10px; background: var(--card2);
+    border: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
+  }
+  .rest-left { display: flex; align-items: center; gap: 8px; }
+  .rest-left label { font-size: 12px; color: var(--muted); }
+  .rest-input {
+    width: 68px; padding: 6px 8px; border-radius: 8px; border: 1px solid var(--border);
+    background: var(--bg); color: var(--text); font-size: 13px; text-align: center;
+  }
+  .rest-display { font-variant-numeric: tabular-nums; font-size: 18px; font-weight: 800; color: var(--accent); min-width: 58px; text-align: center; }
+  .rest-display.done { color: var(--red); animation: pulse 0.8s infinite; }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.4} }
+  .btn {
+    border: none; border-radius: 8px; padding: 8px 12px; font-size: 13px; font-weight: 700;
+    cursor: pointer; background: var(--accent); color: #0b1120;
+  }
+  .btn-sm { padding: 6px 10px; font-size: 12px; }
+  .btn-green { background: var(--green); color: #052e16; }
+  .btn-orange { background: var(--orange); color: #451a03; }
+  .btn-red { background: var(--red); color: #fff; }
+  .btn-ghost { background: transparent; border: 1px solid var(--border); color: var(--text); }
+  .form-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-top: 10px; }
+  .sets-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 8px; }
+  input, select, textarea {
+    width: 100%; padding: 9px 10px; border-radius: 8px; border: 1px solid var(--border);
+    background: var(--bg); color: var(--text); font-size: 14px;
+  }
+  label.small { display: block; font-size: 11px; color: var(--muted); margin-bottom: 3px; }
+  table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 12px; }
+  th, td { border-bottom: 1px solid var(--border); padding: 6px 4px; text-align: left; }
+  th { color: var(--muted); font-weight: 600; }
+  .table-wrap { overflow-x: auto; }
+  .history-item {
+    display: flex; justify-content: space-between; align-items: center; gap: 8px;
+    padding: 8px 0; border-bottom: 1px solid var(--border); font-size: 13px;
+  }
+  .history-item:last-child { border-bottom: none; }
+  .muted { color: var(--muted); font-size: 12px; }
+  .chart-box { height: 220px; margin-top: 10px; }
+  .alarm-banner {
+    display: none; position: fixed; top: 12px; left: 12px; right: 12px; z-index: 100;
+    background: var(--red); color: #fff; padding: 14px 16px; border-radius: 12px;
+    box-shadow: 0 10px 30px rgba(0,0,0,0.5); align-items: center; justify-content: space-between; gap: 10px;
+  }
+  .alarm-banner.show { display: flex; }
+</style>
+<link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png">
+<link rel="apple-touch-icon" href="./icon-192.png">
+</head>
+<body>
+
+<div id="alarmBanner" class="alarm-banner">
+  <div>
+    <strong style="font-size:15px;">⏰ Czas przerwy minął!</strong>
+    <div id="alarmText" style="font-size:12px;opacity:0.9;">Wracaj do serii!</div>
+  </div>
+  <button class="btn btn-sm" style="background:#fff;color:#0f172a;" onclick="stopAlarm()">OK</button>
+</div>
+
+<header>
+  <h1>FBW A/B/C v2</h1>
+  <span id="headerStats">Dziennik treningowy</span>
+</header>
+
+<main>
+  <!-- TRENING -->
+  <section id="page-workout" class="page active">
+    <div class="day-pills">
+      <button class="pill active" onclick="selectDay('A')">Dzień A</button>
+      <button class="pill" onclick="selectDay('B')">Dzień B</button>
+      <button class="pill" onclick="selectDay('C')">Dzień C</button>
+    </div>
+    <div id="exercisesList"></div>
+  </section>
+
+  <!-- BIEGANIE -->
+  <section id="page-run" class="page">
+    <div class="card">
+      <h2 style="margin:0 0 8px;font-size:16px;">🏃 Dodaj bieg</h2>
+      <div class="form-grid">
+        <div>
+          <label class="small">Data</label>
+          <input type="date" id="runDate">
+        </div>
+        <div>
+          <label class="small">Dystans (km)</label>
+          <input type="number" step="0.01" id="runDist" placeholder="np. 5.0">
+        </div>
+        <div>
+          <label class="small">Czas (min)</label>
+          <input type="number" step="0.1" id="runTime" placeholder="np. 28.5">
+        </div>
+        <div>
+          <label class="small">Uwagi (tętno, teren)</label>
+          <input type="text" id="runNotes" placeholder="np. spokojny bieg">
+        </div>
+      </div>
+      <button class="btn btn-green" style="width:100%;margin-top:10px;" onclick="addRun()">Zapisz bieg</button>
+    </div>
+    <div class="card">
+      <h3 style="margin:0;font-size:15px;">Wykres dystansu (km)</h3>
+      <div class="chart-box"><canvas id="runChart"></canvas></div>
+    </div>
+    <div class="card">
+      <h3 style="margin:0 0 6px;font-size:15px;">Historia biegów</h3>
+      <div id="runHistory"></div>
+    </div>
+  </section>
+
+  <!-- WAGA -->
+  <section id="page-weight" class="page">
+    <div class="card">
+      <h2 style="margin:0 0 8px;font-size:16px;">⚖️ Zapisz wagę ciała</h2>
+      <div class="form-grid">
+        <div>
+          <label class="small">Data</label>
+          <input type="date" id="weightDate">
+        </div>
+        <div>
+          <label class="small">Waga (kg)</label>
+          <input type="number" step="0.1" id="weightVal" placeholder="np. 78.4">
+        </div>
+      </div>
+      <button class="btn btn-green" style="width:100%;margin-top:10px;" onclick="addWeight()">Zapisz pomiar</button>
+    </div>
+    <div class="card">
+      <h3 style="margin:0;font-size:15px;">Wykres wagi (kg)</h3>
+      <div class="chart-box"><canvas id="weightChart"></canvas></div>
+    </div>
+    <div class="card">
+      <h3 style="margin:0 0 6px;font-size:15px;">Historia pomiarów</h3>
+      <div id="weightHistory"></div>
+    </div>
+  </section>
+
+  <!-- ZASADY & BACKUP -->
+  <section id="page-rules" class="page">
+    <div class="card">
+      <h2 style="margin:0 0 8px;font-size:16px;">📋 Zasady planu FBW A/B/C v2</h2>
+      <ul style="padding-left:18px;font-size:13px;line-height:1.55;margin:0;">
+        <li><strong>Częstotliwość:</strong> 3x w tygodniu (A, B, C) z minimum dniem przerwy.</li>
+        <li><strong>Progresja:</strong> gdy wszystkie serie dojdą do górnej granicy zakresu powtórzeń, zwiększ ciężar (+2,5 kg w wyciskaniach i wiosłowaniach, +5 kg w przysiadzie i martwym ciągu).</li>
+        <li><strong>Intensywność:</strong> 1–2 powtórzenia w zapasie (RIR 1–2).</li>
+        <li><strong>Przerwy:</strong> 2–3 min przy ćwiczeniach głównych, 60–90 s przy izolacjach.</li>
+        <li><strong>Rozgrzewka:</strong> 2–3 lżejsze serie przed pierwszym ćwiczeniem danego dnia.</li>
+        <li><strong>Deload:</strong> co 6–8 tygodni jeden tydzień z połową serii i ciężarem mniejszym o ok. 10%.</li>
+        <li><strong>Drążek:</strong> po zakupie dodaj podciąganie 3x max do dnia B (zamiast wiosłowania jednorącz) lub C (zamiast pulloveru).</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3 style="margin:0 0 8px;font-size:15px;">💾 Kopia zapasowa danych (JSON)</h3>
+      <p class="muted" style="margin:0 0 10px;">Dane zapisują się lokalnie w telefonie. Przed zmianą przeglądarki lub instalacją jako APK wyeksportuj kopię.</p>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <button class="btn" onclick="exportData()">Eksportuj JSON</button>
+        <label class="btn btn-ghost" style="cursor:pointer;">
+          Importuj JSON <input type="file" accept=".json" style="display:none;" onchange="importData(event)">
+        </label>
+        <button class="btn btn-red" onclick="clearAllData()">Wyczyść wszystko</button>
+      </div>
+    </div>
+  </section>
+</main>
+
+<nav class="tabs">
+  <button class="tab active" onclick="switchPage('workout', this)"><span class="icon">🏋️</span>Trening</button>
+  <button class="tab" onclick="switchPage('run', this)"><span class="icon">🏃</span>Bieganie</button>
+  <button class="tab" onclick="switchPage('weight', this)"><span class="icon">⚖️</span>Waga</button>
+  <button class="tab" onclick="switchPage('rules', this)"><span class="icon">📋</span>Zasady</button>
+  <button class="tab" onclick="testSound()"><span class="icon">🔔</span>Alarm</button>
+</nav>
+
+<script>
+const PLAN = {
+  A: [
+    { id: 'a1', name: 'Przysiad ze sztangą', sets: 4, min: 6, max: 8, rest: 150, inc: 5 },
+    { id: 'a2', name: 'Wyciskanie sztangą na ławce płaskiej', sets: 4, min: 6, max: 8, rest: 150, inc: 2.5 },
+    { id: 'a3', name: 'Wiosłowanie sztangą w opadzie tułowia', sets: 3, min: 6, max: 8, rest: 120, inc: 2.5 },
+    { id: 'a4', name: 'OHP hantlami siedząc', sets: 3, min: 8, max: 10, rest: 120, inc: 2.5 },
+    { id: 'a5', name: 'Uginanie ze sztangą łamaną', sets: 3, min: 8, max: 10, rest: 75, inc: 2.5 },
+    { id: 'a6', name: 'Prostowanie francuskie sztangą łamaną', sets: 3, min: 8, max: 10, rest: 75, inc: 2.5 },
+    { id: 'a7', name: 'Unoszenie nóg leżąc na ławce', sets: 3, min: 10, max: 15, rest: 60, inc: 2.5 }
+  ],
+  B: [
+    { id: 'b1', name: 'Wyciskanie sztangą na skosie', sets: 4, min: 6, max: 8, rest: 150, inc: 2.5 },
+    { id: 'b2', name: 'Wiosłowanie sztangą podchwytem', sets: 4, min: 8, max: 10, rest: 120, inc: 2.5 },
+    { id: 'b3', name: 'Wyciskanie hantli na ławce płaskiej', sets: 3, min: 8, max: 10, rest: 120, inc: 2.5 },
+    { id: 'b4', name: 'Wiosłowanie hantlą jednorącz', sets: 3, min: 10, max: 12, rest: 90, inc: 2.5 },
+    { id: 'b5', name: 'Wznosy boczne hantli', sets: 4, min: 12, max: 15, rest: 60, inc: 2.5 },
+    { id: 'b6', name: 'Rozpiętki w opadzie (tył barków)', sets: 3, min: 12, max: 15, rest: 60, inc: 2.5 },
+    { id: 'b7', name: 'Uginanie młotkowe hantlami', sets: 3, min: 10, max: 12, rest: 75, inc: 2.5 }
+  ],
+  C: [
+    { id: 'c1', name: 'Martwy ciąg klasyczny', sets: 3, min: 5, max: 6, rest: 180, inc: 5 },
+    { id: 'c2', name: 'Wyciskanie hantli na skosie', sets: 4, min: 8, max: 10, rest: 120, inc: 2.5 },
+    { id: 'c3', name: 'OHP sztangą stojąc', sets: 3, min: 6, max: 8, rest: 150, inc: 2.5 },
+    { id: 'c4', name: 'Wiosłowanie hantlami z klatką opartą o skos', sets: 4, min: 10, max: 12, rest: 90, inc: 2.5 },
+    { id: 'c5', name: 'Pullover z hantlą', sets: 3, min: 10, max: 12, rest: 75, inc: 2.5 },
+    { id: 'c6', name: 'Wznosy boczne hantli', sets: 3, min: 12, max: 15, rest: 60, inc: 2.5 },
+    { id: 'c7', name: 'Wyciskanie wąskim chwytem sztangą', sets: 3, min: 8, max: 10, rest: 90, inc: 2.5 },
+    { id: 'c8', name: 'Brzuszki z hantlą na ławce', sets: 3, min: 12, max: 15, rest: 60, inc: 2.5 }
+  ]
+};
+
+const STORAGE_KEY = 'fbw_abc_v2_data';
+let state = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
+if (!state.logs) state.logs = {};
+if (!state.runs) state.runs = [];
+if (!state.weights) state.weights = [];
+if (!state.restPrefs) state.restPrefs = {};
+
+let currentDay = 'A';
+let activeTimers = {};
+let audioCtx = null;
+let alarmInterval = null;
+let runChartObj = null;
+let weightChartObj = null;
+
+function saveState() {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+}
+
+function todayISO() {
+  return new Date().toISOString().slice(0, 10);
+}
+
+function getAudioCtx() {
+  if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  if (audioCtx.state === 'suspended') audioCtx.resume();
+  return audioCtx;
+}
+
+function playBeep() {
+  try {
+    const ctx = getAudioCtx();
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(880, ctx.currentTime);
+    osc.frequency.setValueAtTime(1100, ctx.currentTime + 0.15);
+    gain.gain.setValueAtTime(0.3, ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.35);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start();
+    osc.stop(ctx.currentTime + 0.35);
+  } catch (e) {}
+  if (navigator.vibrate) navigator.vibrate([300, 150, 300]);
+}
+
+function triggerAlarm(exName) {
+  document.getElementById('alarmText').textContent = 'Koniec przerwy: ' + exName;
+  document.getElementById('alarmBanner').classList.add('show');
+  playBeep();
+  if (alarmInterval) clearInterval(alarmInterval);
+  alarmInterval = setInterval(playBeep, 1200);
+}
+
+function stopAlarm() {
+  document.getElementById('alarmBanner').classList.remove('show');
+  if (alarmInterval) {
+    clearInterval(alarmInterval);
+    alarmInterval = null;
+  }
+}
+
+function testSound() {
+  getAudioCtx();
+  playBeep();
+  alert('Dźwięk alarmu działa! Na Androidzie pamiętaj, aby głośność multimediów była włączona.');
+}
+
+function fmtSec(s) {
+  const m = Math.floor(s / 60);
+  const r = s % 60;
+  return `${String(m).padStart(2,'0')}:${String(r).padStart(2,'0')}`;
+}
+
+function startRestTimer(exId, exName) {
+  getAudioCtx();
+  const input = document.getElementById('rest-' + exId);
+  let secs = Math.max(5, parseInt(input.value, 10) || 90);
+  state.restPrefs[exId] = secs;
+  saveState();
+
+  stopRestTimer(exId, false);
+  const display = document.getElementById('timer-disp-' + exId);
+  display.classList.remove('done');
+  display.textContent = fmtSec(secs);
+
+  const endAt = Date.now() + secs * 1000;
+  activeTimers[exId] = setInterval(() => {
+    const left = Math.max(0, Math.ceil((endAt - Date.now()) / 1000));
+    const el = document.getElementById('timer-disp-' + exId);
+    if (el) el.textContent = fmtSec(left);
+    if (left <= 0) {
+      clearInterval(activeTimers[exId]);
+      delete activeTimers[exId];
+      if (el) el.classList.add('done');
+      triggerAlarm(exName);
+    }
+  }, 250);
+}
+
+function stopRestTimer(exId, resetDisplay = true) {
+  if (activeTimers[exId]) {
+    clearInterval(activeTimers[exId]);
+    delete activeTimers[exId];
+  }
+  const el = document.getElementById('timer-disp-' + exId);
+  if (el && resetDisplay) {
+    el.classList.remove('done');
+    const input = document.getElementById('rest-' + exId);
+    el.textContent = fmtSec(parseInt(input?.value || 90, 10));
+  }
+}
+
+function selectDay(day) {
+  currentDay = day;
+  document.querySelectorAll('.pill').forEach((p, idx) => {
+    p.classList.toggle('active', ['A','B','C'][idx] === day);
+  });
+  renderExercises();
+}
+
+function renderExercises() {
+  const container = document.getElementById('exercisesList');
+  const list = PLAN[currentDay];
+  container.innerHTML = list.map((ex, i) => {
+    const logs = state.logs[ex.id] || [];
+    const last = logs[0];
+    const shouldInc = last && last.reps.length === ex.sets && last.reps.every(r => r >= ex.max);
+    const restSec = state.restPrefs[ex.id] ?? ex.rest;
+    const setsInputs = Array.from({length: ex.sets}, (_, s) =>
+      `<input type="number" id="s-${ex.id}-${s}" placeholder="S${s+1}" min="0">`
+    ).join('');
+
+    const rows = logs.slice(0, 6).map((l, idx) => `
+      <tr>
+        <td>${l.date}</td>
+        <td><strong>${l.weight} kg</strong></td>
+        <td>${l.reps.join(' / ')}</td>
+        <td>${l.volume}</td>
+        <td>${l.notes || '-'}</td>
+      </tr>
+    `).join('');
+
+    return `
+    <div class="card">
+      <div class="ex-header">
+        <div>
+          <p class="ex-title">${i+1}. ${ex.name}</p>
+          <div class="ex-meta">${ex.sets}x ${ex.min}-${ex.max} powt. • progresja +${ex.inc} kg</div>
+        </div>
+        ${shouldInc ? `<span class="badge">↑ +${ex.inc} kg</span>` : ''}
+      </div>
+
+      <div class="rest-box">
+        <div class="rest-left">
+          <label for="rest-${ex.id}">Przerwa (s):</label>
+          <input class="rest-input" type="number" id="rest-${ex.id}" value="${restSec}" min="5" step="5">
+          <span class="rest-display" id="timer-disp-${ex.id}">${fmtSec(restSec)}</span>
+        </div>
+        <div style="display:flex;gap:6px;">
+          <button class="btn btn-sm btn-orange" onclick="startRestTimer('${ex.id}', '${ex.name.replace(/'/g,"\'")}')">Start</button>
+          <button class="btn btn-sm btn-ghost" onclick="stopRestTimer('${ex.id}')">Reset</button>
+        </div>
+      </div>
+
+      <div class="form-grid">
+        <div>
+          <label class="small">Data</label>
+          <input type="date" id="d-${ex.id}" value="${todayISO()}">
+        </div>
+        <div>
+          <label class="small">Ciężar (kg)</label>
+          <input type="number" step="0.5" id="w-${ex.id}" value="${last ? (shouldInc ? Number(last.weight)+ex.inc : last.weight) : ''}" placeholder="np. 60">
+        </div>
+      </div>
+      <label class="small" style="margin-top:8px;">Powtórzenia w seriach</label>
+      <div class="sets-grid">${setsInputs}</div>
+      <div style="display:flex;gap:8px;margin-top:8px;">
+        <input type="text" id="n-${ex.id}" placeholder="Uwagi (technika, zapas RIR)">
+        <button class="btn btn-green" style="white-space:nowrap;" onclick="saveWorkoutLog('${ex.id}', ${ex.sets})">Zapisz</button>
+      </div>
+
+      ${logs.length ? `
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Data</th><th>Ciężar</th><th>Serie</th><th>Objętość</th><th>Uwagi</th></tr></thead>
+          <tbody>${rows}</tbody>
+        </table>
+      </div>` : `<div class="muted" style="margin-top:8px;">Brak zapisanych treningów dla tego ćwiczenia.</div>`}
+    </div>`;
+  }).join('');
+}
+
+function saveWorkoutLog(exId, setsCount) {
+  const date = document.getElementById('d-' + exId).value || todayISO();
+  const weight = parseFloat(document.getElementById('w-' + exId).value);
+  if (isNaN(weight) || weight < 0) return alert('Wpisz poprawny ciężar.');
+  const reps = [];
+  for (let i = 0; i < setsCount; i++) {
+    const val = parseInt(document.getElementById(`s-${exId}-${i}`).value, 10);
+    if (!isNaN(val)) reps.push(val);
+  }
+  if (reps.length === 0) return alert('Wpisz przynajmniej jedną serię.');
+  const notes = document.getElementById('n-' + exId).value.trim();
+  const sumReps = reps.reduce((a,b) => a+b, 0);
+  const volume = Math.round(weight * sumReps);
+
+  if (!state.logs[exId]) state.logs[exId] = [];
+  state.logs[exId].unshift({ date, weight, reps, volume, notes });
+  saveState();
+  renderExercises();
+}
+
+function switchPage(page, btn) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.getElementById('page-' + page).classList.add('active');
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  btn.classList.add('active');
+  if (page === 'run') renderRuns();
+  if (page === 'weight') renderWeights();
+}
+
+function addRun() {
+  const date = document.getElementById('runDate').value || todayISO();
+  const dist = parseFloat(document.getElementById('runDist').value);
+  const time = parseFloat(document.getElementById('runTime').value);
+  const notes = document.getElementById('runNotes').value.trim();
+  if (isNaN(dist) || dist <= 0 || isNaN(time) || time <= 0) return alert('Podaj dystans i czas.');
+  state.runs.push({ date, dist, time, notes });
+  state.runs.sort((a,b) => a.date.localeCompare(b.date));
+  saveState();
+  document.getElementById('runDist').value = '';
+  document.getElementById('runTime').value = '';
+  document.getElementById('runNotes').value = '';
+  renderRuns();
+}
+
+function renderRuns() {
+  const hist = document.getElementById('runHistory');
+  const rev = [...state.runs].reverse();
+  hist.innerHTML = rev.length ? rev.map((r, i) => {
+    const pace = (r.time / r.dist);
+    const pm = Math.floor(pace);
+    const ps = Math.round((pace - pm) * 60);
+    return `<div class="history-item">
+      <div><strong>${r.date}</strong> • ${r.dist} km w ${r.time} min (${pm}:${String(ps).padStart(2,'0')} /km)<div class="muted">${r.notes || ''}</div></div>
+      <button class="btn btn-sm btn-ghost" onclick="delRun(${state.runs.length - 1 - i})">✕</button>
+    </div>`;
+  }).join('') : '<div class="muted">Brak zapisanych biegów.</div>';
+
+  const ctx = document.getElementById('runChart');
+  if (runChartObj) runChartObj.destroy();
+  runChartObj = new Chart(ctx, {
+    type: 'bar',
+    data: {
+      labels: state.runs.map(r => r.date),
+      datasets: [{ label: 'Dystans (km)', data: state.runs.map(r => r.dist), backgroundColor: '#22c55e', borderRadius: 6 }]
+    },
+    options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { x: { ticks: { color: '#94a3b8' } }, y: { ticks: { color: '#94a3b8' }, beginAtZero: true } } }
+  });
+}
+
+function delRun(idx) { state.runs.splice(idx, 1); saveState(); renderRuns(); }
+
+function addWeight() {
+  const date = document.getElementById('weightDate').value || todayISO();
+  const val = parseFloat(document.getElementById('weightVal').value);
+  if (isNaN(val) || val <= 0) return alert('Podaj poprawną wagę.');
+  state.weights.push({ date, val });
+  state.weights.sort((a,b) => a.date.localeCompare(b.date));
+  saveState();
+  document.getElementById('weightVal').value = '';
+  renderWeights();
+}
+
+function renderWeights() {
+  const hist = document.getElementById('weightHistory');
+  const rev = [...state.weights].reverse();
+  hist.innerHTML = rev.length ? rev.map((w, i) => `
+    <div class="history-item">
+      <div><strong>${w.date}</strong> • ${w.val} kg</div>
+      <button class="btn btn-sm btn-ghost" onclick="delWeight(${state.weights.length - 1 - i})">✕</button>
+    </div>
+  `).join('') : '<div class="muted">Brak pomiarów wagi.</div>';
+
+  const ctx = document.getElementById('weightChart');
+  if (weightChartObj) weightChartObj.destroy();
+  weightChartObj = new Chart(ctx, {
+    type: 'line',
+    data: {
+      labels: state.weights.map(w => w.date),
+      datasets: [{ label: 'Waga (kg)', data: state.weights.map(w => w.val), borderColor: '#38bdf8', backgroundColor: 'rgba(56,189,248,0.15)', fill: true, tension: 0.3 }]
+    },
+    options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { x: { ticks: { color: '#94a3b8' } }, y: { ticks: { color: '#94a3b8' } } } }
+  });
+}
+
+function delWeight(idx) { state.weights.splice(idx, 1); saveState(); renderWeights(); }
+
+function exportData() {
+  const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'fbw_backup_' + todayISO() + '.json';
+  a.click();
+}
+
+function importData(e) {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    try {
+      const parsed = JSON.parse(reader.result);
+      state = { logs: parsed.logs || {}, runs: parsed.runs || [], weights: parsed.weights || [], restPrefs: parsed.restPrefs || {} };
+      saveState();
+      renderExercises();
+      alert('Dane zostały zaimportowane!');
+    } catch { alert('Błąd pliku JSON.'); }
+  };
+  reader.readAsText(file);
+}
+
+function clearAllData() {
+  if (!confirm('Na pewno usunąć wszystkie zapisane treningi, biegi i wagę?')) return;
+  state = { logs: {}, runs: [], weights: [], restPrefs: {} };
+  saveState();
+  renderExercises();
+}
+
+document.getElementById('runDate').value = todayISO();
+document.getElementById('weightDate').value = todayISO();
+renderExercises();
+
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('./sw.js', { scope: './' }).catch(() => {});
+}
+</script>
+</body>
+</html>
