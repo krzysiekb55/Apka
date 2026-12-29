@@ -1,9 +1,5 @@
 {
   "appId": "com.fbw.tracker",
   "appName": "FBW Tracker",
-  "webDir": "www",
-  "server": {
-    "url": "https://super-sunburst-9731fc.netlify.app/",
-    "cleartext": false
-  }
+  "webDir": "www"
 }
