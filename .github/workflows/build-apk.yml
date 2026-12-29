@@ -24,9 +24,6 @@ jobs:
           distribution: 'temurin'
           java-version: '17'
 
-      - name: Zainstaluj Android SDK
-        uses: android-actions/setup-android@v3
-
       - name: Przygotuj projekt Capacitor
         run: |
           mkdir -p www
@@ -47,3 +44,4 @@ jobs:
         with:
           name: FBW-Tracker-APK
           path: android/app/build/outputs/apk/debug/app-debug.apk
+
