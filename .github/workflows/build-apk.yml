@@ -18,32 +18,21 @@ jobs:
         with:
           node-version: 20
 
-      - name: Zainstaluj Java 17 (wymagane przez Android Gradle)
+      - name: Zainstaluj Java 17
         uses: actions/setup-java@v4
         with:
           distribution: 'temurin'
           java-version: '17'
 
-            - name: Przygotuj projekt Capacitor
+      - name: Przygotuj projekt Capacitor
         run: |
           mkdir -p www
-          echo "<html><body>Loading...</body></html>" > www/index.html
-          cat << 'EOF' > capacitor.config.json
-          {
-            "appId": "com.fbw.tracker",
-            "appName": "FBW Tracker",
-            "webDir": "www",
-            "server": {
-              "url": "https://super-sunburst-9731fc.netlify.app/",
-              "cleartext": false
-            }
-          }
-          EOF
+          printf '<html><body>Loading...</body></html>' > www/index.html
+          printf '{\n  "appId": "com.fbw.tracker",\n  "appName": "FBW Tracker",\n  "webDir": "www",\n  "server": {\n    "url": "https://super-sunburst-9731fc.netlify.app/",\n    "cleartext": false\n  }\n}\n' > capacitor.config.json
           npm init -y
           npm install @capacitor/core @capacitor/cli @capacitor/android
           npx cap add android
           npx cap sync android
-
 
       - name: Zbuduj plik APK (debug)
         run: |
@@ -51,9 +40,10 @@ jobs:
           chmod +x gradlew
           ./gradlew assembleDebug
 
-      - name: Udostępnij plik APK do pobrania
+      - name: Udostepnij plik APK do pobrania
         uses: actions/upload-artifact@v4
         with:
           name: FBW-Tracker-APK
           path: android/app/build/outputs/apk/debug/app-debug.apk
+
 
