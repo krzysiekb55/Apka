@@ -1,0 +1,49 @@
+name: Build Android APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main, master ]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Pobierz pliki repozytorium
+        uses: actions/checkout@v4
+
+      - name: Zainstaluj Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Zainstaluj Java 17 (wymagane przez Android Gradle)
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Zainstaluj Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Przygotuj projekt Capacitor
+        run: |
+          mkdir -p www
+          echo "<html><body>Loading...</body></html>" > www/index.html
+          npm init -y
+          npm install @capacitor/core @capacitor/cli @capacitor/android
+          npx cap add android
+          npx cap sync android
+
+      - name: Zbuduj plik APK (debug)
+        run: |
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleDebug
+
+      - name: Udostępnij plik APK do pobrania
+        uses: actions/upload-artifact@v4
+        with:
+          name: FBW-Tracker-APK
+          path: android/app/build/outputs/apk/debug/app-debug.apk
