@@ -16,7 +16,7 @@ jobs:
       - name: Zainstaluj Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
 
       - name: Zainstaluj Java 21
         uses: actions/setup-java@v4
@@ -24,15 +24,36 @@ jobs:
           distribution: 'temurin'
           java-version: '21'
 
-      - name: Przygotuj projekt Capacitor
+      - name: Przygotuj lokalny projekt Capacitor (offline)
         run: |
+          rm -rf www android capacitor.config.json Capacitor.config.json capacitor.config.ts
           mkdir -p www
-          printf '<html><body>Loading...</body></html>' > www/index.html
-          printf '{\n  "appId": "com.fbw.tracker",\n  "appName": "FBW Tracker",\n  "webDir": "www",\n  "server": {\n    "url": "https://super-sunburst-9731fc.netlify.app/",\n    "cleartext": false\n  }\n}\n' > capacitor.config.json
+
+          SRC_HTML=$(find . -maxdepth 1 -iname "index.html" | head -n 1)
+          test -n "$SRC_HTML"
+          cp "$SRC_HTML" www/index.html
+
+          cat << 'EOF' > capacitor.config.json
+          {
+            "appId": "com.fbw.offline",
+            "appName": "FBW Tracker",
+            "webDir": "www"
+          }
+          EOF
+
           npm init -y
           npm install @capacitor/core @capacitor/cli @capacitor/android
           npx cap add android
           npx cap sync android
+
+          mkdir -p android/app/src/main/assets/public
+          cp "$SRC_HTML" android/app/src/main/assets/public/index.html
+
+          if grep -rn "netlify.app" android/app/src/main/assets/; then
+            echo "BLAD: W assets nadal znajduje sie adres netlify.app!"
+            exit 1
+          fi
+          echo "OK: Brak adresu netlify.app w assets"
 
       - name: Zbuduj plik APK (debug)
         run: |
@@ -45,6 +66,3 @@ jobs:
         with:
           name: FBW-Tracker-APK
           path: android/app/build/outputs/apk/debug/app-debug.apk
-
-
-
