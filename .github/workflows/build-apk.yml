@@ -24,14 +24,26 @@ jobs:
           distribution: 'temurin'
           java-version: '17'
 
-      - name: Przygotuj projekt Capacitor
+            - name: Przygotuj projekt Capacitor
         run: |
           mkdir -p www
           echo "<html><body>Loading...</body></html>" > www/index.html
+          cat << 'EOF' > capacitor.config.json
+          {
+            "appId": "com.fbw.tracker",
+            "appName": "FBW Tracker",
+            "webDir": "www",
+            "server": {
+              "url": "https://super-sunburst-9731fc.netlify.app/",
+              "cleartext": false
+            }
+          }
+          EOF
           npm init -y
           npm install @capacitor/core @capacitor/cli @capacitor/android
           npx cap add android
           npx cap sync android
+
 
       - name: Zbuduj plik APK (debug)
         run: |
